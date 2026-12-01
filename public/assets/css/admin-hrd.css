@@ -280,18 +280,22 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .status-action { padding: 7px 9px; border-radius: 6px; font-size: 8px; font-weight: 750; cursor: pointer; }
 .status-action.deactivate { color: #9d4139; background: #fff4f2; border: 1px solid #f3d8d4; }
 .status-action.activate { color: #256849; background: #e8f5ef; border: 1px solid #cce7da; }
-.access-password-trigger { display: inline-grid; place-items: center; width: 34px; height: 34px; margin-top: 8px; padding: 7px; color: #245781; background: #edf5fc; border: 1px solid #cfe0ef; border-radius: 7px; cursor: pointer; }
+.access-actions-cell .access-status-form { display: inline-block; margin: 0 3px 0 0; vertical-align: middle; }
+.access-password-trigger { display: inline-grid; place-items: center; width: 26px; height: 26px; margin: 0; padding: 5px; color: #245781; background: transparent; border: 0; border-radius: 5px; cursor: pointer; vertical-align: middle; }
 .access-password-trigger:hover { background: #dcecf9; }
 .access-password-trigger:focus-visible { outline: 2px solid #245781; outline-offset: 3px; }
-.access-password-trigger svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.access-content .access-status-trigger { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 7px; }
-.access-status-trigger svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.access-password-trigger svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.access-content .access-status-trigger { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 5px; background: transparent; border: 0; border-radius: 5px; }
+.access-content .access-status-trigger:hover { background: #f1f4f7; }
+.access-status-trigger svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .access-status-trigger:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .admin-modal.access-password-modal { width: min(480px, calc(100vw - 24px)); }
 .access-password-modal .admin-modal-heading p { overflow-wrap: anywhere; }
 .access-password-form { display: grid; gap: 12px; padding: 20px 23px 23px; white-space: normal; }
 .access-password-form label { color: #334e68; font-weight: 650; }
 .access-password-form .password-hint { margin: 0; }
+.access-password-form .password-toggle { flex-basis: 26px; width: 26px; height: 26px; border-radius: 5px; }
+.access-password-form .password-toggle svg { width: 15px; height: 15px; }
 .protected-label, .never-login { color: #9aa3ab; font-size: 8px; font-style: italic; }
 .new-user-card { margin-bottom: 48px; scroll-margin-top: 25px; }
 .new-user-form { display: grid; grid-template-columns: repeat(4, 1fr); align-items: start; gap: 14px; padding: 20px 23px 24px; }

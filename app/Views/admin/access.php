@@ -8,7 +8,7 @@
     <title>User &amp; Akses | HRD Manna Kampus</title>
     <link rel="icon" href="<?= base_url('favicon.ico?v=2') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/vendor/sweetalert2/sweetalert2.min.css') ?>?v=11.26.25">
-    <link rel="stylesheet" href="<?= base_url('assets/css/admin-hrd.css') ?>?v=69">
+    <link rel="stylesheet" href="<?= base_url('assets/css/admin-hrd.css') ?>?v=70">
 </head>
 <body class="admin-dashboard-page">
     <div class="dashboard-shell">
@@ -73,9 +73,9 @@
                                         </td>
                                         <td><?= $managedUser['last_login_at'] ? esc(date('d M Y, H:i', strtotime((string) $managedUser['last_login_at']))) : '<span class="never-login">Belum pernah</span>' ?></td>
                                         <td><span class="account-status <?= $managedUser['is_active'] ? 'active' : 'inactive' ?>"><i></i><?= $managedUser['is_active'] ? 'Aktif' : 'Nonaktif' ?></span></td>
-                                        <td>
+                                        <td class="access-actions-cell">
                                             <?php if (! $isSelf): ?>
-                                                <form action="<?= site_url('adminhrdmannakampus/akses/users/' . $managedUser['id'] . '/status') ?>" method="post">
+                                                <form class="access-status-form" action="<?= site_url('adminhrdmannakampus/akses/users/' . $managedUser['id'] . '/status') ?>" method="post">
                                                     <?= csrf_field() ?>
                                                     <button class="status-action access-status-trigger <?= $managedUser['is_active'] ? 'deactivate' : 'activate' ?>" type="submit" title="<?= $managedUser['is_active'] ? 'Nonaktifkan akun' : 'Aktifkan akun' ?>" aria-label="<?= $managedUser['is_active'] ? 'Nonaktifkan akun ' : 'Aktifkan akun ' ?><?= esc($managedUser['full_name'], 'attr') ?>" data-confirm="<?= $managedUser['is_active'] ? 'Nonaktifkan akun ini dan keluarkan dari semua perangkat?' : 'Aktifkan kembali akun ini?' ?>">
                                                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.3 5.7a9 9 0 1 0 11.4 0"/></svg>
