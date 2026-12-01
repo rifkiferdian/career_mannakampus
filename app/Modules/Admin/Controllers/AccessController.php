@@ -185,6 +185,67 @@ class AccessController extends BaseController
             : $this->accessError('NIP akun gagal disimpan.');
     }
 
+    public function updatePassword(int $userId): RedirectResponse
+    {
+        $input = [
+            'new_password' => (string) $this->request->getPost('new_password'),
+            'password_confirm' => (string) $this->request->getPost('password_confirm'),
+        ];
+        if (! $this->validateData($input, [
+            'new_password' => 'required|min_length[12]|max_length[255]',
+            'password_confirm' => 'required|matches[new_password]',
+        ], [
+            'new_password' => [
+                'required' => 'Password baru wajib diisi.',
+                'min_length' => 'Password baru minimal 12 karakter.',
+                'max_length' => 'Password baru maksimal 255 karakter.',
+            ],
+            'password_confirm' => [
+                'required' => 'Konfirmasi password wajib diisi.',
+                'matches' => 'Konfirmasi password tidak sama.',
+            ],
+        ])) {
+            return $this->accessError(implode(' ', $this->validator->getErrors()));
+        }
+        if (! $this->isStrongPassword($input['new_password'])) {
+            return $this->accessError('Password harus memiliki huruf besar, huruf kecil, angka, dan simbol.');
+        }
+
+        $database = db_connect();
+        $user = $database->table('users')->where('id', $userId)->where('deleted_at', null)->get()->getRowArray();
+        if ($user === null) {
+            return $this->accessError('Akun tidak ditemukan.');
+        }
+        if (password_verify($input['new_password'], (string) $user['password_hash'])) {
+            return $this->accessError('Password baru harus berbeda dari password saat ini.');
+        }
+
+        $saved = $database->table('users')->where('id', $userId)->where('deleted_at', null)->update([
+            'password_hash' => password_hash($input['new_password'], PASSWORD_DEFAULT),
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+        if (! $saved) {
+            return $this->accessError('Password akun gagal disimpan.');
+        }
+
+        if ($userId === $this->currentUserId()) {
+            Services::hrdSession()->revokeOthers($userId);
+        } else {
+            Services::hrdSession()->revokeAll($userId);
+        }
+        Services::hrdSession()->recordEvent(
+            $userId,
+            (string) $user['email'],
+            'password_changed',
+            true,
+            $this->request->getIPAddress(),
+            (string) $this->request->getUserAgent(),
+        );
+
+        return redirect()->to(site_url('adminhrdmannakampus/akses'))
+            ->with('access_success', 'Password akun ' . $user['full_name'] . ' berhasil diubah. Perangkat lain telah dikeluarkan.');
+    }
+
     public function updateStatus(int $userId): RedirectResponse
     {
         $authUserId = $this->currentUserId();

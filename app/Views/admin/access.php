@@ -8,7 +8,7 @@
     <title>User &amp; Akses | HRD Manna Kampus</title>
     <link rel="icon" href="<?= base_url('favicon.ico?v=2') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/vendor/sweetalert2/sweetalert2.min.css') ?>?v=11.26.25">
-    <link rel="stylesheet" href="<?= base_url('assets/css/admin-hrd.css') ?>?v=66">
+    <link rel="stylesheet" href="<?= base_url('assets/css/admin-hrd.css') ?>?v=69">
 </head>
 <body class="admin-dashboard-page">
     <div class="dashboard-shell">
@@ -77,9 +77,37 @@
                                             <?php if (! $isSelf): ?>
                                                 <form action="<?= site_url('adminhrdmannakampus/akses/users/' . $managedUser['id'] . '/status') ?>" method="post">
                                                     <?= csrf_field() ?>
-                                                    <button class="status-action <?= $managedUser['is_active'] ? 'deactivate' : 'activate' ?>" type="submit" data-confirm="<?= $managedUser['is_active'] ? 'Nonaktifkan akun ini dan keluarkan dari semua perangkat?' : 'Aktifkan kembali akun ini?' ?>"><?= $managedUser['is_active'] ? 'Nonaktifkan' : 'Aktifkan' ?></button>
+                                                    <button class="status-action access-status-trigger <?= $managedUser['is_active'] ? 'deactivate' : 'activate' ?>" type="submit" title="<?= $managedUser['is_active'] ? 'Nonaktifkan akun' : 'Aktifkan akun' ?>" aria-label="<?= $managedUser['is_active'] ? 'Nonaktifkan akun ' : 'Aktifkan akun ' ?><?= esc($managedUser['full_name'], 'attr') ?>" data-confirm="<?= $managedUser['is_active'] ? 'Nonaktifkan akun ini dan keluarkan dari semua perangkat?' : 'Aktifkan kembali akun ini?' ?>">
+                                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.3 5.7a9 9 0 1 0 11.4 0"/></svg>
+                                                    </button>
                                                 </form>
                                             <?php else: ?><span class="protected-label">Dilindungi</span><?php endif ?>
+                                            <button class="access-password-trigger" type="button" data-admin-modal-open="password-modal-<?= (int) $managedUser['id'] ?>" aria-label="Edit password <?= esc($managedUser['full_name'], 'attr') ?>" title="Edit password" aria-haspopup="dialog">
+                                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5M4 20l4.5-1L21 6.5 17.5 3 5 15.5 4 20Z"/><path d="M13 20h8"/></svg>
+                                            </button>
+                                            <dialog class="admin-modal access-password-modal" id="password-modal-<?= (int) $managedUser['id'] ?>" aria-labelledby="password-title-<?= (int) $managedUser['id'] ?>">
+                                                <div class="admin-modal-panel">
+                                                    <div class="settings-card-heading admin-modal-heading">
+                                                        <span class="settings-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></span>
+                                                        <div><h2 id="password-title-<?= (int) $managedUser['id'] ?>">Edit password</h2><p><?= esc($managedUser['full_name']) ?><br><?= esc($managedUser['email']) ?></p></div>
+                                                        <button class="admin-modal-close" type="button" data-admin-modal-close aria-label="Tutup modal">&times;</button>
+                                                    </div>
+                                                <form class="access-password-form" action="<?= site_url('adminhrdmannakampus/akses/users/' . (int) $managedUser['id'] . '/password') ?>" method="post">
+                                                    <?= csrf_field() ?>
+                                                    <label for="password-<?= (int) $managedUser['id'] ?>">Password baru</label>
+                                                    <div class="admin-input"><input id="password-<?= (int) $managedUser['id'] ?>" name="new_password" type="password" autocomplete="new-password" minlength="12" maxlength="255" required><button class="password-toggle" type="button" data-password-toggle="password-<?= (int) $managedUser['id'] ?>" aria-label="Tampilkan password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg></button></div>
+                                                    <label for="password-confirm-<?= (int) $managedUser['id'] ?>">Konfirmasi password</label>
+                                                    <div class="admin-input"><input id="password-confirm-<?= (int) $managedUser['id'] ?>" name="password_confirm" type="password" autocomplete="new-password" minlength="12" maxlength="255" required><button class="password-toggle" type="button" data-password-toggle="password-confirm-<?= (int) $managedUser['id'] ?>" aria-label="Tampilkan password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg></button></div>
+                                                    <button class="status-action access-password-generate" type="button" data-password-generate>Gunakan rekomendasi password</button>
+                                                    <p class="password-hint" data-password-generated-status role="status"></p>
+                                                    <p class="password-hint">Minimal 12 karakter: huruf besar, kecil, angka, dan simbol. Perangkat lain akan dikeluarkan.</p>
+                                                    <div class="department-modal-actions">
+                                                        <button class="admin-modal-cancel" type="button" data-admin-modal-close>Batal</button>
+                                                        <button type="submit">Simpan password</button>
+                                                    </div>
+                                                </form>
+                                                </div>
+                                            </dialog>
                                         </td>
                                     </tr>
                                 <?php endforeach ?>
@@ -134,6 +162,6 @@
     </main>
     </div>
     <script src="<?= base_url('assets/vendor/sweetalert2/sweetalert2.all.min.js') ?>?v=11.26.25" defer></script>
-    <script src="<?= base_url('assets/js/admin-hrd.js') ?>?v=7" defer></script>
+    <script src="<?= base_url('assets/js/admin-hrd.js') ?>?v=8" defer></script>
 </body>
 </html>

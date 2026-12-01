@@ -14,6 +14,34 @@
     });
 
     const sidebar = document.querySelector('#admin-sidebar');
+    document.querySelectorAll('[data-password-generate]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const form = button.closest('form');
+            if (!form) return;
+            const groups = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '!@#$%&*?'];
+            const alphabet = groups.join('');
+            const randomIndex = (length) => {
+                const bytes = new Uint32Array(1);
+                const limit = Math.floor(0x100000000 / length) * length;
+                do { window.crypto.getRandomValues(bytes); } while (bytes[0] >= limit);
+                return bytes[0] % length;
+            };
+            const characters = groups.map((group) => group[randomIndex(group.length)]);
+            while (characters.length < 16) characters.push(alphabet[randomIndex(alphabet.length)]);
+            for (let index = characters.length - 1; index > 0; index -= 1) {
+                const other = randomIndex(index + 1);
+                [characters[index], characters[other]] = [characters[other], characters[index]];
+            }
+            const password = characters.join('');
+            form.querySelectorAll('input[name="new_password"], input[name="password_confirm"]').forEach((input) => {
+                input.value = password;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+            const status = form.querySelector('[data-password-generated-status]');
+            if (status) status.textContent = 'Rekomendasi password sudah diisi pada kedua kolom. Klik ikon mata untuk melihatnya.';
+        });
+    });
+
     const sidebarToggle = document.querySelector('.sidebar-toggle');
 
     document.querySelectorAll('.department-create-form').forEach((form) => {
