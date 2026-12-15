@@ -180,8 +180,12 @@ $paginationQuery = array_filter(['team_id' => $selectedTeamId] + $filters, stati
                 <form method="post" action="<?= site_url('adminhrdmannakampus/kandidat/lamaran/' . $application['id'] . '/tahap') ?>">
                     <?= csrf_field() ?>
                     <input type="hidden" name="team_id" value="<?= $selectedTeamId ?>">
-                <?php foreach ($siblings as $stageApplicationForm): ?>
-                    <div class="candidate-batch-panel">
+                <?php foreach ($siblings as $lamaranIndex => $stageApplicationForm): ?>
+                                        <div class="candidate-batch-panel">
+                        <div class="candidate-application-divider">
+                            <span class="candidate-application-number"><?= $lamaranIndex + 1 ?></span>
+                            <div><span>Lamaran <?= $lamaranIndex + 1 ?> dari <?= count($siblings) ?></span><strong><?= esc($stageApplicationForm['vacancy_title']) ?></strong><small><?= esc($stageApplicationForm['application_number']) ?></small></div>
+                        </div>
                     <?php if ($stageApplicationForm['available_stages'] === []): ?>
                         <div class="candidate-current-stage"><span><?= esc($stageApplicationForm['vacancy_title']) ?> · <?= esc($stageApplicationForm['application_number']) ?></span><strong><?= esc($stageApplicationForm['status_label']) ?></strong></div>
                         <p>Tidak ada perubahan tahap yang tersedia untuk lamaran ini.</p>

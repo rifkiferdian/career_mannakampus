@@ -1,4 +1,4 @@
-<section class="candidate-process-form candidate-modal-form candidate-stage-change-form candidate-batch-card" data-stage-fields><h3><?= esc($application['vacancy_title']) ?> <small><?= esc($application['application_number']) ?></small></h3>                    <div class="candidate-current-stage"><span>Tahap saat ini</span><strong><?= esc($application['status_label']) ?></strong></div>
+<section class="candidate-process-form candidate-modal-form candidate-stage-change-form candidate-batch-card" data-stage-fields>                    <div class="candidate-current-stage"><span>Tahap saat ini</span><strong><?= esc($application['status_label']) ?></strong></div>
                     <?php if ($application['process_steps'] !== []): ?>
                         <div class="candidate-process-progress candidate-stage-flow">
                             
