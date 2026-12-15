@@ -138,12 +138,6 @@ class RecruitmentSessionService
             if ($name === '' || mb_strlen($name) > 200 || $venue === '' || mb_strlen($venue) > 1000) {
                 throw new InvalidArgumentException('Nama agenda (maksimal 200 karakter) dan lokasi (maksimal 1000 karakter) wajib diisi.');
             }
-            $keepsStartedTime = $existing !== null
-                && $existing['starts_at'] <= date('Y-m-d H:i:s')
-                && $start === $existing['starts_at'];
-            if ($start <= date('Y-m-d H:i:s') && ! $keepsStartedTime) {
-                throw new InvalidArgumentException('Waktu mulai harus di masa mendatang. Pilih tanggal dan jam setelah waktu sekarang pada kolom Mulai (WIB).');
-            }
             if ($end !== null && $end <= $start) {
                 throw new InvalidArgumentException('Waktu selesai harus setelah waktu mulai. Perbaiki kolom Selesai (WIB), atau kosongkan jika belum ditentukan.');
             }
@@ -217,8 +211,8 @@ class RecruitmentSessionService
         $this->requirePermission($userId, 'schedules.manage');
         $ids = array_values(array_unique(array_map('intval', $ids)));
         sort($ids);
-        if ($ids === [] || count($ids) > 50 || min($ids) < 1) {
-            throw new InvalidArgumentException('Pilih 1 sampai 50 pelamar dalam satu penambahan.');
+        if ($ids === [] || min($ids) < 1) {
+            throw new InvalidArgumentException('Pilih minimal satu lamaran yang akan ditambahkan.');
         }
 
         return $this->transaction(function () use ($id, $ids, $deadline, $userId): int {
@@ -258,10 +252,22 @@ class RecruitmentSessionService
                     $this->schedules->setStatus((int) $row['id'], 'cancelled', $userId, 'Jadwal tahap sebelumnya ditutup karena kandidat diloloskan ke ' . $session['stage_name'] . '.');
                     continue;
                 }
-                if ($row['session_id'] !== null || isset($byApplication[$row['application_id']])) {
+                if (isset($byApplication[$row['application_id']])) {
                     throw new InvalidArgumentException('Ada peserta yang memiliki agenda aktif lain. Batalkan atau selesaikan jadwal tersebut terlebih dahulu.');
                 }
                 $byApplication[$row['application_id']] = $row;
+            }
+            // Move selected schedules together so sibling applications no longer
+            // conflict with their old agenda while joining the shared agenda.
+            foreach ($byApplication as $row) {
+                if ($row['session_id'] !== null && (int) $row['session_id'] !== $id) {
+                    $this->db->table('recruitment_schedule_histories')->insert([
+                        'schedule_id' => (int) $row['id'], 'action' => 'session_changed',
+                        'notes' => 'Dipindahkan dari agenda #' . $row['session_id'] . ' ke agenda #' . $id . '.',
+                        'changed_by' => $userId, 'created_at' => date('Y-m-d H:i:s'),
+                    ]);
+                }
+                $this->db->table('recruitment_schedules')->where('id', $row['id'])->update(['session_id' => $id]);
             }
             $this->checkPicConflict($session, $id, array_column($existing, 'id'));
             foreach ($eligible as $application) {
@@ -342,9 +348,6 @@ class RecruitmentSessionService
             if ($time === $row['scheduled_at']) {
                 return;
             }
-            if ($time <= date('Y-m-d H:i:s')) {
-                throw new InvalidArgumentException('Waktu peserta harus setelah waktu sekarang. Pilih jam pelaksanaan yang masih akan datang.');
-            }
             $this->requireParticipantTimeInSession($time, $session);
             $deadline = trim((string) ($input['confirmation_deadline_at'] ?? ''));
             $deadline = $this->deadline($deadline === '' ? $row['confirmation_deadline_at'] : $deadline, $time, 'jadwal peserta');
@@ -400,12 +403,9 @@ class RecruitmentSessionService
     private function deadline(string $value, string $start, string $startLabel = 'agenda'): string
     {
         if (trim($value) === '') {
-            throw new InvalidArgumentException('Batas konfirmasi peserta (WIB) belum diisi. Kolom ini wajib diisi saat menambahkan peserta atau mengubah informasi pelaksanaan agenda yang memiliki peserta aktif. Pilih tanggal dan jam setelah waktu sekarang, tetapi sebelum agenda dimulai.');
+            throw new InvalidArgumentException('Batas konfirmasi peserta (WIB) belum diisi. Pilih tanggal dan jam sebelum agenda dimulai.');
         }
         $value = self::parseDate($value, 'Batas konfirmasi peserta (WIB)');
-        if ($value <= date('Y-m-d H:i:s')) {
-            throw new InvalidArgumentException('Batas konfirmasi peserta harus di masa mendatang. Pilih tanggal dan jam setelah waktu sekarang.');
-        }
         if ($value >= $start) {
             throw new InvalidArgumentException('Batas konfirmasi peserta harus sebelum ' . $startLabel . ' dimulai (' . date('d/m/Y H:i', strtotime($start)) . ' WIB). Pilih tanggal dan jam yang lebih awal dari waktu mulai ' . $startLabel . '.');
         }
@@ -455,6 +455,7 @@ class RecruitmentSessionService
         $count = $this->db->table('recruitment_schedules AS schedules')->join('applications', 'applications.id = schedules.application_id')
             ->join('recruitment_sessions AS other_session', 'other_session.id = schedules.session_id', 'left')
             ->where('applications.applicant_id', $applicantId)->where('applications.id !=', $applicationId)
+            ->groupStart()->where('schedules.session_id', null)->orWhere('schedules.session_id !=', $sessionId)->groupEnd()
             ->whereIn('schedules.status', RecruitmentScheduleService::ACTIVE_STATUSES)
             ->groupStart()
                 ->groupStart()->where('schedules.scheduled_at >=', $start)->where($end === $start ? 'schedules.scheduled_at <=' : 'schedules.scheduled_at <', $end)->groupEnd()
@@ -462,12 +463,6 @@ class RecruitmentSessionService
             ->groupEnd()->countAllResults();
         if ($count > 0) {
             throw new InvalidArgumentException('Ada pelamar yang memiliki jadwal seleksi lain pada jam yang sama.');
-        }
-        $sameSession = $this->db->table('recruitment_schedules AS schedules')->join('applications', 'applications.id = schedules.application_id')
-            ->where('applications.applicant_id', $applicantId)->where('applications.id !=', $applicationId)
-            ->where('schedules.session_id', $sessionId)->where('schedules.status !=', 'cancelled')->countAllResults();
-        if ($sameSession > 0) {
-            throw new InvalidArgumentException('Pelamar yang sama tidak dapat mengikuti satu agenda melalui dua lowongan.');
         }
     }
 

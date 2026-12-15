@@ -177,11 +177,10 @@ class RecruitmentSessionController extends BaseController
                 $query->where('applications.vacancy_id', $vacancyId);
             }
             $total = (clone $query)->countAllResults();
-            $page = min(max(1, (int) $this->request->getGet('page')), max(1, (int) ceil($total / 50)));
-            $rows = $query->orderBy('applicants.full_name')->orderBy('applications.id')->get(50, ($page - 1) * 50)->getResultArray();
+            $rows = $query->orderBy('applicants.full_name')->orderBy('applications.id')->get()->getResultArray();
             $vacancies = db_connect()->table('vacancies')->select('id, title')->where('deleted_at', null)->orderBy('title')->get()->getResultArray();
 
-            return $this->render('candidates', compact('agenda', 'keyword', 'vacancyId', 'rows', 'vacancies', 'total', 'page') + ['title' => 'Tambah Peserta']);
+            return $this->render('candidates', compact('agenda', 'keyword', 'vacancyId', 'rows', 'vacancies', 'total') + ['title' => 'Tambah Peserta']);
         } catch (InvalidArgumentException $exception) {
             return $this->failure($exception);
         }

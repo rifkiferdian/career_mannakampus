@@ -236,6 +236,17 @@
         updateCheckAll();
     });
 
+    document.querySelectorAll('[data-stage-application-switch]').forEach((select) => {
+        const modal = select.closest('.candidate-stage-modal');
+        const update = () => {
+            modal.querySelectorAll('[data-stage-application-panel]').forEach((panel) => {
+                panel.hidden = panel.dataset.stageApplicationPanel !== select.value;
+            });
+        };
+        select.addEventListener('change', update);
+        update();
+    });
+
     const stagePreviews = new Map();
     document.querySelectorAll('.candidate-stage-modal').forEach((modal) => {
         stagePreviews.set(modal.id, ['.candidate-current-stage', '.candidate-process-progress']
@@ -286,7 +297,7 @@
     document.querySelectorAll('[data-candidate-stage-select]').forEach((stageSelect) => {
         if (!(stageSelect instanceof HTMLSelectElement)) return;
 
-        const form = stageSelect.closest('form');
+        const form = stageSelect.closest('[data-stage-fields]') || stageSelect.closest('form');
         const context = form?.querySelector('[data-candidate-rejection-context]');
         const reasonField = form?.querySelector('[data-candidate-rejection-reason]');
         const reasonSelect = reasonField?.querySelector('select');

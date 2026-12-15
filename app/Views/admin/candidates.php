@@ -18,7 +18,7 @@ $paginationQuery = array_filter(['team_id' => $selectedTeamId] + $filters, stati
     <title>Pelamar <?= esc($selectedTeam['name'] ?? 'Divisi') ?> | HRD Manna Kampus</title>
     <link rel="icon" href="<?= base_url('favicon.ico?v=2') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/vendor/sweetalert2/sweetalert2.min.css') ?>?v=11.26.25">
-    <link rel="stylesheet" href="<?= base_url('assets/css/admin-hrd.css') ?>?v=90">
+    <link rel="stylesheet" href="<?= base_url('assets/css/admin-hrd.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/admin-hrd.css') ?>">
     <link rel="stylesheet" href="<?= base_url('assets/css/candidate-filters.css') ?>?v=<?= filemtime(FCPATH . 'assets/css/candidate-filters.css') ?>">
 </head>
 <body class="admin-dashboard-page">
@@ -93,8 +93,8 @@ $paginationQuery = array_filter(['team_id' => $selectedTeamId] + $filters, stati
                             ?>
                                 <tr>
                                     <td class="candidate-order"><?= (int) $pagination['offset'] + $index + 1 ?></td>
-                                    <td><div class="report-applicant"><a class="report-applicant-name" href="<?= site_url('adminhrdmannakampus/pelamar/' . $application['applicant_id']) . '?source=division' . ($selectedTeamId > 0 ? '&amp;team_id=' . $selectedTeamId : '') ?>" target="_blank" rel="noopener noreferrer" title="Lihat detail pelamar" aria-label="Lihat detail <?= esc($application['full_name'], 'attr') ?>"><?= esc($application['full_name']) ?></a><a href="mailto:<?= esc($application['email'], 'attr') ?>"><?= esc($application['email']) ?></a></div></td>
-                                    <td><?= $application['age'] === null ? '-' : (int) $application['age'] . ' tahun' ?></td>
+                                    <td><div class="report-applicant"><a class="report-applicant-name" href="<?= site_url('adminhrdmannakampus/pelamar/' . $application['applicant_id']) . '?source=division' . ($selectedTeamId > 0 ? '&amp;team_id=' . $selectedTeamId : '') ?>" target="_blank" rel="noopener noreferrer" title="Lihat detail pelamar" aria-label="Lihat detail <?= esc($application['full_name'], 'attr') ?>"><?= esc($application['full_name']) ?></a><span class="candidate-address"><?= esc(trim((string) ($application['address'] ?? '')) ?: 'Alamat belum diisi') ?></span></div></td>
+                                    <td><?= $application['age'] === null ? '-' : (int) $application['age'] . ' tahun' ?><small class="candidate-marital-status"><?= esc(trim((string) ($application['marital_status'] ?? '')) !== '' ? ucwords(mb_strtolower($application['marital_status'])) : 'Belum diisi') ?></small></td>
                                     <td><?php if ($application['whatsapp_number'] !== ''): ?><?php if ($canUseWhatsappTemplates && $whatsappTemplates !== []): ?><button class="candidate-whatsapp-link" type="button" data-admin-modal-open="candidate-whatsapp-modal-<?= (int) $application['id'] ?>" aria-label="Siapkan WhatsApp untuk <?= esc($application['full_name'], 'attr') ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.5 4.1 1.6 5.9L0 24l6.5-1.7c1.7.9 3.6 1.4 5.6 1.4 6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.2-3.4-8.4Z"/></svg><span><?= esc($application['phone']) ?></span></button><?php else: ?><a class="candidate-whatsapp-link" href="https://wa.me/<?= esc($application['whatsapp_number'], 'attr') ?>" target="_blank" rel="noopener noreferrer" aria-label="Hubungi <?= esc($application['full_name'], 'attr') ?> melalui WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11.8 11.8 0 0 0 12.1 0C5.6 0 .3 5.3.3 11.8c0 2.1.5 4.1 1.6 5.9L0 24l6.5-1.7c1.7.9 3.6 1.4 5.6 1.4 6.5 0 11.8-5.3 11.8-11.8 0-3.2-1.2-6.2-3.4-8.4Z"/></svg><span><?= esc($application['phone']) ?></span></a><?php endif ?><?php else: ?>-<?php endif ?></td>
                                     <td>
                                         <div class="department-name-cell">
@@ -103,7 +103,14 @@ $paginationQuery = array_filter(['team_id' => $selectedTeamId] + $filters, stati
                                             <?php endforeach ?>
                                         </div>
                                     </td>
-                                    <td><?php if (count($siblings) === 1): ?><span class="candidate-stage-pill" style="--candidate-color: <?= esc($application['stage_color'], 'attr') ?>"><i></i><?= esc($application['status_label']) ?></span><?php else: ?><?= esc(implode(' · ', array_unique(array_column($siblings, 'status_label')))) ?><?php endif ?><?php if ($isBlacklisted): ?><span class="candidate-blacklist-inline">Blacklist aktif</span><?php endif ?></td>
+                                    <td>
+                                        <div class="candidate-application-stages">
+                                            <?php foreach ($siblings as $position): ?>
+                                                <span class="candidate-stage-pill" style="--candidate-color: <?= esc($position['stage_color'], 'attr') ?>" title="<?= esc($position['vacancy_title'] . ' · ' . $position['application_number'], 'attr') ?>"><i></i><?= esc($position['status_label']) ?></span>
+                                            <?php endforeach ?>
+                                        </div>
+                                        <?php if ($isBlacklisted): ?><span class="candidate-blacklist-inline">Blacklist aktif</span><?php endif ?>
+                                    </td>
                                     <td>
                                         <?php foreach ($rejectedApplications as $rejected): ?>
                                             <span class="candidate-rejected-stage">
@@ -170,55 +177,19 @@ $paginationQuery = array_filter(['team_id' => $selectedTeamId] + $filters, stati
                     <div><h2 id="candidate-stage-title-<?= (int) $application['id'] ?>">Ubah tahap <?= esc($application['full_name']) ?></h2><?php if (count($siblings) === 1): ?><p><?= esc($application['vacancy_title']) ?> · <?= esc($application['application_number']) ?></p><?php endif ?></div>
                     <button class="admin-modal-close" type="button" data-admin-modal-close aria-label="Tutup modal">&times;</button>
                 </div>
-                <form class="candidate-process-form candidate-modal-form candidate-stage-change-form" action="<?= site_url('adminhrdmannakampus/kandidat/lamaran/' . $application['id'] . '/tahap') ?>" method="post">
+                <form method="post" action="<?= site_url('adminhrdmannakampus/kandidat/lamaran/' . $application['id'] . '/tahap') ?>">
                     <?= csrf_field() ?>
                     <input type="hidden" name="team_id" value="<?= $selectedTeamId ?>">
-                    <input type="hidden" name="select_applications" value="1">
-                    <fieldset data-stage-applications>
-                        <legend>Lamaran yang diproses</legend>
-                        <?php foreach ($siblings as $sibling): ?>
-                            <label><span><?= esc($sibling['vacancy_title']) ?> · <?= esc($sibling['application_number']) ?> · <?= esc($sibling['status_label']) ?></span>
-                                <input type="checkbox" name="application_ids[]" value="<?= (int) $sibling['id'] ?>"
-                                    data-stages="<?= esc(json_encode(array_values($sibling['available_stages']), JSON_INVALID_UTF8_SUBSTITUTE), 'attr') ?>"
-                                    <?= count($siblings) === 1 ? 'checked' : '' ?>
-                                    <?= $sibling['available_stages'] === [] ? 'disabled' : '' ?>>
-                            </label>
-                        <?php endforeach ?>
-                    </fieldset>
-                    <p data-stage-selection-message hidden>Pilih lamaran dengan tahap berikutnya yang sama, atau proses satu per satu.</p>
-                    <div class="candidate-current-stage"><span>Tahap saat ini</span><strong><?= esc($application['status_label']) ?></strong></div>
-                    <?php if ($application['process_steps'] !== []): ?>
-                        <div class="candidate-process-progress">
-                            <div class="candidate-process-progress-heading">
-                                <div><strong>Alur rekrutmen</strong></div>
-                                <div class="candidate-process-legend" aria-label="Keterangan tahap"><span class="previous"><i></i>Sebelumnya</span><span class="current"><i></i>Saat ini</span><span class="next"><i></i>Selanjutnya</span></div>
-                            </div>
-                            <div class="candidate-process-progress-scroll">
-                                <ol class="candidate-process-stepper" style="--candidate-step-count: <?= count($application['process_steps']) ?>" aria-label="Urutan tahapan rekrutmen">
-                                    <?php foreach ($application['process_steps'] as $step): $progressState = (string) $step['progress_state']; ?>
-                                        <li class="is-<?= esc($progressState, 'attr') ?>" <?= $progressState === 'current' ? 'aria-current="step"' : '' ?>>
-                                            <span class="candidate-process-marker"><?= (int) $step['display_order'] ?></span>
-                                            <strong><?= esc($step['name']) ?></strong>
-                                            <small><?= esc($progressLabels[$progressState] ?? 'Akan datang') ?></small>
-                                        </li>
-                                    <?php endforeach ?>
-                                </ol>
-                            </div>
-                        </div>
+                <?php foreach ($siblings as $stageApplicationForm): ?>
+                    <div class="candidate-batch-panel">
+                    <?php if ($stageApplicationForm['available_stages'] === []): ?>
+                        <div class="candidate-current-stage"><span><?= esc($stageApplicationForm['vacancy_title']) ?> · <?= esc($stageApplicationForm['application_number']) ?></span><strong><?= esc($stageApplicationForm['status_label']) ?></strong></div>
+                        <p>Tidak ada perubahan tahap yang tersedia untuk lamaran ini.</p>
+                    <?php else: ?>
+                        <?= view('admin/partials/candidate_stage_form', ['application' => $stageApplicationForm, 'selectedTeamId' => $selectedTeamId, 'progressLabels' => $progressLabels, 'picUsers' => $picUsers, 'auth' => $auth, 'rejectionTemplates' => $rejectionTemplates]) ?>
                     <?php endif ?>
-                    <label>Tahap berikutnya<select name="stage" required data-candidate-stage-select><option value="">Pilih tahapan</option><?php foreach ($application['available_stages'] as $stage): ?><option value="<?= esc($stage['code'], 'attr') ?>" data-schedulable="<?= (int) ($stage['is_schedulable'] ?? 0) ?>"><?= esc($stage['name']) ?></option><?php endforeach ?></select><small>Hanya tahap berikutnya sesuai template lowongan yang dapat dipilih.</small></label>
-                    <section class="candidate-schedule-fields" data-candidate-schedule-fields>
-                        <div class="candidate-schedule-fields-heading"><strong>Jadwal seleksi</strong><small>Wajib diisi untuk tahap yang dipilih.</small></div>
-                        <label>Tanggal dan jam<input type="datetime-local" name="scheduled_at" min="<?= date('Y-m-d\TH:i') ?>" data-schedule-required></label>
-                        <label>Batas konfirmasi<input type="datetime-local" name="confirmation_deadline_at" min="<?= date('Y-m-d\TH:i') ?>" data-schedule-required></label>
-                        <label>PIC / interviewer<select name="pic_user_id" data-schedule-required><option value="">Pilih PIC</option><?php foreach ($picUsers as $pic): ?><option value="<?= (int) $pic['id'] ?>" <?= (int) ($auth['user_id'] ?? 0) === (int) $pic['id'] ? 'selected' : '' ?>><?= esc($pic['full_name']) ?></option><?php endforeach ?></select></label>
-                        <label>Lokasi atau link meeting<input type="text" name="venue" maxlength="1000" placeholder="Ruang HRD atau https://meet.google.com/..." data-schedule-required></label>
-                        <label class="candidate-process-note">Instruksi kandidat<textarea name="instructions" rows="3" maxlength="5000" placeholder="Contoh: Hadir 15 menit lebih awal dan membawa alat tulis."></textarea></label>
-                    </section>
-                    <div class="candidate-rejection-context" data-candidate-rejection-context hidden><strong>Lamaran terpilih akan ditandai gugur</strong><small>Tahap gugur dicatat sesuai tahap saat ini pada masing-masing lamaran.</small></div>
-                    <label data-candidate-rejection-reason hidden>Alasan gugur<select name="rejection_template_id"><option value="">Pilih alasan gugur</option><?php foreach ($rejectionTemplates as $template): ?><option value="<?= (int) $template['id'] ?>"><?= esc($template['title']) ?></option><?php endforeach ?></select></label>
-                    <label class="candidate-process-note">Catatan internal<textarea name="notes" rows="4" maxlength="2000" placeholder="Opsional, tersimpan pada riwayat status"></textarea></label>
-                    <div class="candidate-process-buttons"><button class="candidate-modal-cancel" type="button" data-admin-modal-close>Batal</button><button type="submit" data-confirm="Ubah tahapan kandidat ini?">Simpan tahapan</button></div>
+                    </div>
+                <?php endforeach ?>                    <div class="candidate-process-buttons candidate-batch-save"><button class="candidate-modal-cancel" type="button" data-admin-modal-close>Batal</button><button type="submit" data-confirm="Simpan perubahan semua lamaran ini?">Simpan semua perubahan</button></div>
                 </form>
             </div>
         </dialog>
@@ -251,7 +222,7 @@ $paginationQuery = array_filter(['team_id' => $selectedTeamId] + $filters, stati
 <?php foreach ($applications as $application): $schedule = $application['active_schedule']; if (! is_array($schedule)) { continue; } ?>
 <dialog class="admin-modal candidate-stage-modal" id="candidate-schedule-modal-<?= (int) $schedule['id'] ?>" aria-labelledby="candidate-schedule-title-<?= (int) $schedule['id'] ?>">
     <div class="admin-modal-panel">
-        <div class="settings-card-heading admin-modal-heading"><span class="settings-icon settings-icon-green"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3v6M16 3v6M4 11h16"/></svg></span><div><h2 id="candidate-schedule-title-<?= (int) $schedule['id'] ?>">Jadwal <?= esc($application['full_name']) ?></h2><p><?= esc($schedule['stage_name']) ?> · <?= esc($application['vacancy_title']) ?></p></div><button class="admin-modal-close" type="button" data-admin-modal-close aria-label="Tutup modal">&times;</button></div>
+        <div class="settings-card-heading admin-modal-heading"><span class="settings-icon settings-icon-green"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3v6M16 3v6M4 11h16"/></svg></span><div><h2 id="candidate-schedule-title-<?= (int) $schedule['id'] ?>">Jadwal <?= esc($application['full_name']) ?></h2><p class="schedule-position-heading"><span>Jabatan yang dilamar</span><strong><?= esc($application['vacancy_title']) ?></strong></p><p><?= esc($schedule['stage_name']) ?></p></div><button class="admin-modal-close" type="button" data-admin-modal-close aria-label="Tutup modal">&times;</button></div>
         <div class="schedule-status-summary"><span class="schedule-status schedule-status-<?= esc($schedule['status'], 'attr') ?>"><?= esc($scheduleLabels[$schedule['status']] ?? $schedule['status']) ?></span><strong><?= esc(date('d M Y, H:i', strtotime($schedule['scheduled_at']))) ?> WIB</strong><small><?= esc($schedule['venue']) ?> · PIC <?= esc($schedule['pic_name']) ?></small><?php if ($schedule['candidate_note']): ?><p><b>Permintaan kandidat:</b> <?= nl2br(esc($schedule['candidate_note'])) ?></p><?php endif ?></div>
         <?php if ($canManageSchedules): ?>
         <form class="candidate-process-form candidate-modal-form schedule-edit-form" action="<?= site_url('adminhrdmannakampus/jadwal/' . $schedule['id']) ?>" method="post">
@@ -273,12 +244,12 @@ $paginationQuery = array_filter(['team_id' => $selectedTeamId] + $filters, stati
 <?php foreach ($applications as $application): $sourceSchedule = $application['reschedulable_schedule']; if (! is_array($sourceSchedule)) { continue; } ?>
 <dialog class="admin-modal candidate-stage-modal" id="candidate-reschedule-modal-<?= (int) $sourceSchedule['id'] ?>" aria-labelledby="candidate-reschedule-title-<?= (int) $sourceSchedule['id'] ?>">
     <div class="admin-modal-panel">
-        <div class="settings-card-heading admin-modal-heading"><span class="settings-icon settings-icon-orange"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3v6M16 3v6M4 11h16M9 16h6M12 13v6"/></svg></span><div><h2 id="candidate-reschedule-title-<?= (int) $sourceSchedule['id'] ?>">Jadwalkan ulang <?= esc($application['full_name']) ?></h2><p><?= esc($sourceSchedule['stage_name']) ?> · <?= esc($application['vacancy_title']) ?></p></div><button class="admin-modal-close" type="button" data-admin-modal-close aria-label="Tutup modal">&times;</button></div>
+        <div class="settings-card-heading admin-modal-heading"><span class="settings-icon settings-icon-orange"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3v6M16 3v6M4 11h16M9 16h6M12 13v6"/></svg></span><div><h2 id="candidate-reschedule-title-<?= (int) $sourceSchedule['id'] ?>">Jadwalkan ulang <?= esc($application['full_name']) ?></h2><p class="schedule-position-heading"><span>Jabatan yang dilamar</span><strong><?= esc($application['vacancy_title']) ?></strong></p><p><?= esc($sourceSchedule['stage_name']) ?></p></div><button class="admin-modal-close" type="button" data-admin-modal-close aria-label="Tutup modal">&times;</button></div>
         <div class="schedule-status-summary schedule-reschedule-summary"><span class="schedule-status schedule-status-absent">Tidak hadir</span><strong>Jadwal sebelumnya: <?= esc(date('d M Y, H:i', strtotime($sourceSchedule['scheduled_at']))) ?> WIB</strong><small><?= esc($sourceSchedule['venue']) ?> · PIC <?= esc($sourceSchedule['pic_name']) ?></small><p>Jadwal lama tetap tersimpan sebagai riwayat. Form berikut akan membuat jadwal baru pada tahap yang sama.</p></div>
         <form class="candidate-process-form candidate-modal-form schedule-edit-form schedule-reschedule-form" action="<?= site_url('adminhrdmannakampus/jadwal/' . $sourceSchedule['id'] . '/jadwal-ulang') ?>" method="post">
             <?= csrf_field() ?><input type="hidden" name="team_id" value="<?= $selectedTeamId ?>">
-            <label>Tanggal dan jam baru<input type="datetime-local" name="scheduled_at" min="<?= date('Y-m-d\TH:i') ?>" required></label>
-            <label>Batas konfirmasi baru<input type="datetime-local" name="confirmation_deadline_at" min="<?= date('Y-m-d\TH:i') ?>" required></label>
+            <label>Tanggal dan jam baru<input type="datetime-local" name="scheduled_at" required></label>
+            <label>Batas konfirmasi baru<input type="datetime-local" name="confirmation_deadline_at" required></label>
             <label>PIC / interviewer<select name="pic_user_id" required><option value="">Pilih PIC</option><?php foreach ($picUsers as $pic): ?><option value="<?= (int) $pic['id'] ?>" <?= (int) $sourceSchedule['pic_user_id'] === (int) $pic['id'] ? 'selected' : '' ?>><?= esc($pic['full_name']) ?></option><?php endforeach ?></select></label>
             <label>Lokasi atau link meeting<input type="text" name="venue" value="<?= esc($sourceSchedule['venue'], 'attr') ?>" maxlength="1000" required></label>
             <label class="candidate-process-note">Instruksi kandidat<textarea name="instructions" rows="3" maxlength="5000"><?= esc($sourceSchedule['instructions'] ?? '') ?></textarea></label>
@@ -290,6 +261,6 @@ $paginationQuery = array_filter(['team_id' => $selectedTeamId] + $filters, stati
 <?php endforeach ?>
 <?php endif ?>
 <script src="<?= base_url('assets/vendor/sweetalert2/sweetalert2.all.min.js') ?>?v=11.26.25" defer></script>
-<script src="<?= base_url('assets/js/admin-hrd.js') ?>?v=16" defer></script>
+<script src="<?= base_url('assets/js/admin-hrd.js') ?>?v=<?= filemtime(FCPATH . 'assets/js/admin-hrd.js') ?>" defer></script>
 </body>
 </html>

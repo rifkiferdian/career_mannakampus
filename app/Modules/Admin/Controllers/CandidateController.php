@@ -12,7 +12,7 @@ use Config\Services;
 
 class CandidateController extends BaseController
 {
-    private const PER_PAGE = 50;
+    private const PER_PAGE = 25;
 
     /** @var array<string, list<string>> */
     private const STATUS_ALIASES = [
@@ -436,7 +436,22 @@ class CandidateController extends BaseController
     {
         $db = db_connect();
         $team = max(0, (int) $this->request->getPost('team_id'));
-        $ids = $this->request->getPost('application_ids')
+        $changes = $this->request->getPost('changes');
+        if (is_array($changes)) {
+            if (count($changes) > 100) {
+                return $this->candidateError('Maksimal 100 lamaran dalam satu penyimpanan.', $team);
+            }
+            foreach ($changes as $change) {
+                if (! is_array($change) || (isset($change['stage']) && ! is_scalar($change['stage']))) {
+                    return $this->candidateError('Data tahapan tidak valid.', $team);
+                }
+            }
+            $changes = array_filter($changes, static fn (array $change): bool => trim((string) ($change['stage'] ?? '')) !== '');
+            if ($changes === []) {
+                return $this->candidateError('Pilih tahap baru pada minimal satu lamaran yang ingin diubah.', $team);
+            }
+        }
+        $ids = is_array($changes) ? array_keys($changes) : $this->request->getPost('application_ids')
             ?? ($this->request->getPost('select_applications') ? [] : [$applicationId]);
         if (! is_array($ids) || $ids === [] || count($ids) > 100) {
             return $this->candidateError('Pilih lamaran yang akan diproses.', $team);
@@ -463,7 +478,12 @@ class CandidateController extends BaseController
             $sessionId = null;
             $scheduleData = null;
             foreach ($ids as $id) {
-                $stageName = $this->applyStage($id, (int) $anchor['applicant_id'], count($ids) > 1, $sessionId, $scheduleData);
+                if (is_array($changes)) {
+                    $sessionId = null;
+                    $scheduleData = null;
+                    if (! is_array($changes[$id])) { throw new \InvalidArgumentException('Data tahapan tidak valid.'); }
+                }
+                $stageName = $this->applyStage($id, (int) $anchor['applicant_id'], ! is_array($changes) && count($ids) > 1, $sessionId, $scheduleData, is_array($changes) ? $changes[$id] : null);
             }
             if (! $db->transStatus() || ! $db->transCommit()) {
                 throw new \RuntimeException('Transaksi tahap gagal.');
@@ -480,10 +500,10 @@ class CandidateController extends BaseController
         }
 
         return redirect()->to($this->candidateUrl($team))
-            ->with('candidate_success', count($ids) . ' lamaran dipindahkan ke tahap ' . $stageName . '.');
+            ->with('candidate_success', count($ids) . ' lamaran berhasil diperbarui.');
     }
 
-    private function applyStage(int $applicationId, int $applicantId, bool $shared, ?int &$sessionId, ?array &$scheduleData): string
+    private function applyStage(int $applicationId, int $applicantId, bool $shared, ?int &$sessionId, ?array &$scheduleData, ?array $input = null): string
     {
         $database = db_connect();
         $application = $database->table('applications AS applications')
@@ -498,7 +518,7 @@ class CandidateController extends BaseController
         $userId = (int) (session()->get('hrd_auth')['user_id'] ?? 0);
         $currentTeam = $this->currentTeam($userId);
         $canManageTeams = Services::authorization()->can($userId, 'hrd.teams.manage');
-        $newStage = trim((string) $this->request->getPost('stage'));
+        $newStage = trim((string) ( $input !== null ? ($input['stage'] ?? null) : $this->request->getPost('stage') ));
         if ($application === null) {
             throw new \InvalidArgumentException('Lamaran atau tahapan yang dipilih tidak valid.');
         }
@@ -533,10 +553,10 @@ class CandidateController extends BaseController
             if (! Services::authorization()->can($userId, 'schedules.manage')) {
                 throw new \InvalidArgumentException('Anda tidak memiliki akses untuk membuat jadwal seleksi.');
             }
-            $requestedAt = str_replace('T', ' ', (string) $this->request->getPost('scheduled_at'));
+            $requestedAt = str_replace('T', ' ', (string) ( $input !== null ? ($input['scheduled_at'] ?? null) : $this->request->getPost('scheduled_at') ));
             $requestedAt = strlen($requestedAt) === 16 ? $requestedAt . ':00' : $requestedAt;
-            $venue = trim((string) $this->request->getPost('venue'));
-            $picId = (int) $this->request->getPost('pic_user_id');
+            $venue = trim((string) ( $input !== null ? ($input['venue'] ?? null) : $this->request->getPost('venue') ));
+            $picId = (int) ( $input !== null ? ($input['pic_user_id'] ?? null) : $this->request->getPost('pic_user_id') );
             $existingSession = $database->table('recruitment_sessions')
                 ->select('id')->where('stage_id', (int) $stage['id'])
                 ->where('starts_at', $requestedAt)->where('venue', $venue)
@@ -546,15 +566,15 @@ class CandidateController extends BaseController
                 $sessionId = (int) $existingSession['id'];
             }
             $scheduleData = Services::recruitmentSchedule()->validateInput([
-                    'scheduled_at' => $this->request->getPost('scheduled_at'),
-                    'venue' => $this->request->getPost('venue'),
-                    'pic_user_id' => $this->request->getPost('pic_user_id'),
-                    'instructions' => $this->request->getPost('instructions'),
-                    'confirmation_deadline_at' => $this->request->getPost('confirmation_deadline_at'),
+                    'scheduled_at' => ( $input !== null ? ($input['scheduled_at'] ?? null) : $this->request->getPost('scheduled_at') ),
+                    'venue' => ( $input !== null ? ($input['venue'] ?? null) : $this->request->getPost('venue') ),
+                    'pic_user_id' => ( $input !== null ? ($input['pic_user_id'] ?? null) : $this->request->getPost('pic_user_id') ),
+                    'instructions' => ( $input !== null ? ($input['instructions'] ?? null) : $this->request->getPost('instructions') ),
+                    'confirmation_deadline_at' => ( $input !== null ? ($input['confirmation_deadline_at'] ?? null) : $this->request->getPost('confirmation_deadline_at') ),
             ], null, $sessionId);
         }
 
-        $internalNotes = mb_substr(trim((string) $this->request->getPost('notes')), 0, 2000);
+        $internalNotes = mb_substr(trim((string) ( $input !== null ? ($input['notes'] ?? null) : $this->request->getPost('notes') )), 0, 2000);
         $historyNotes = $internalNotes;
         $rejectionTemplate = null;
         $rejectionSnapshot = null;
@@ -565,7 +585,7 @@ class CandidateController extends BaseController
         } elseif ($newStage === 'screening_passed') {
             $publicMessage = 'Lamaran Anda dinyatakan lolos screening oleh tim HRD.';
         } elseif ($isRejectionDecision) {
-            $templateId = (int) $this->request->getPost('rejection_template_id');
+            $templateId = (int) ( $input !== null ? ($input['rejection_template_id'] ?? null) : $this->request->getPost('rejection_template_id') );
             $rejectionTemplate = $database->table('rejection_reason_templates')->where('id', $templateId)->where('is_active', 1)->get()->getRowArray();
             if ($rejectionTemplate === null) {
                 throw new \InvalidArgumentException('Pilih alasan gugur terlebih dahulu.');
@@ -761,7 +781,7 @@ class CandidateController extends BaseController
     private function candidateQuery(): BaseBuilder
     {
         return db_connect()->table('applications AS applications')
-            ->select('applications.id, applications.applicant_id, applications.vacancy_id, applications.application_number, applications.screening_status, applications.screening_score, applications.application_status, applicants.assigned_hrd_team_id, applicants.assigned_at, applications.submitted_at, applications.updated_at, applicants.full_name, applicants.email, applicants.phone, applicants.birth_date, vacancies.title AS vacancy_title, vacancies.department_id, vacancies.recruitment_process_template_id, periods.period_name, departments.name AS department_name, teams.name AS hrd_team_name, assigned_user.full_name AS assigned_by_name, stages.sla_days, stages.color_hex, rejections.stage_code AS rejected_stage_code, rejections.stage_name_snapshot AS rejected_stage_name, rejections.stage_order_snapshot AS rejected_stage_order, rejections.reason_title_snapshot AS rejection_reason_title, rejections.rejected_at, talent_pool.id AS talent_pool_id, active_blacklist.id AS active_blacklist_id, (SELECT MAX(histories.created_at) FROM application_status_histories histories WHERE histories.application_id = applications.id) AS stage_changed_at', false)
+            ->select('applications.id, applications.applicant_id, applications.vacancy_id, applications.application_number, applications.screening_status, applications.screening_score, applications.application_status, applicants.assigned_hrd_team_id, applicants.assigned_at, applications.submitted_at, applications.updated_at, applicants.full_name, applicants.email, applicants.address, applicants.phone, applicants.birth_date, applicants.marital_status, vacancies.title AS vacancy_title, vacancies.department_id, vacancies.recruitment_process_template_id, periods.period_name, departments.name AS department_name, teams.name AS hrd_team_name, assigned_user.full_name AS assigned_by_name, stages.sla_days, stages.color_hex, rejections.stage_code AS rejected_stage_code, rejections.stage_name_snapshot AS rejected_stage_name, rejections.stage_order_snapshot AS rejected_stage_order, rejections.reason_title_snapshot AS rejection_reason_title, rejections.rejected_at, talent_pool.id AS talent_pool_id, active_blacklist.id AS active_blacklist_id, (SELECT MAX(histories.created_at) FROM application_status_histories histories WHERE histories.application_id = applications.id) AS stage_changed_at', false)
             ->join('applicants', 'applicants.id = applications.applicant_id')
             ->join('vacancies', 'vacancies.id = applications.vacancy_id')
             ->join('vacancy_recruitment_periods AS periods', 'periods.id = applications.vacancy_period_id')

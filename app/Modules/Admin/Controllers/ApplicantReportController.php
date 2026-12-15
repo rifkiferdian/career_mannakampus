@@ -12,7 +12,7 @@ use DateTimeImmutable;
 
 class ApplicantReportController extends BaseController
 {
-    private const PER_PAGE = 50;
+    private const PER_PAGE = 25;
 
     /** Status sistem ini hanya untuk label data, bukan pilihan filter tahapan. */
     private const SYSTEM_STATUS_LABELS = [

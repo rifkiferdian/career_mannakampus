@@ -22,11 +22,11 @@ class RecruitmentScheduleService
         $deadline = $this->dateTime((string) ($input['confirmation_deadline_at'] ?? ''));
         $venue = mb_substr(trim((string) ($input['venue'] ?? '')), 0, 1000);
         $picUserId = (int) ($input['pic_user_id'] ?? 0);
-        if ($scheduledAt === null || $scheduledAt <= new DateTimeImmutable()) {
-            throw new InvalidArgumentException('Tanggal dan jam pelaksanaan harus berada di masa mendatang.');
+        if ($scheduledAt === null) {
+            throw new InvalidArgumentException('Tanggal dan jam pelaksanaan tidak valid.');
         }
-        if ($deadline === null || $deadline <= new DateTimeImmutable() || $deadline >= $scheduledAt) {
-            throw new InvalidArgumentException('Batas konfirmasi harus berada di masa mendatang dan sebelum jadwal pelaksanaan.');
+        if ($deadline === null || $deadline >= $scheduledAt) {
+            throw new InvalidArgumentException('Batas konfirmasi harus sebelum jadwal pelaksanaan.');
         }
         if ($venue === '') {
             throw new InvalidArgumentException('Lokasi atau link meeting wajib diisi.');
