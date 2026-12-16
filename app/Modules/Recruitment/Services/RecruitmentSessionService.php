@@ -166,7 +166,6 @@ class RecruitmentSessionService
                 'pic_user_id' => $pic, 'capacity' => $capacity === '' ? null : (int) $capacity,
                 'instructions' => mb_substr(trim((string) ($input['instructions'] ?? '')), 0, 5000) ?: null,
                 'status' => $status, 'updated_at' => date('Y-m-d H:i:s')];
-            $this->checkPicConflict($data, $id, [], $members !== []);
             $scheduleChanged = $existing !== null && ($start !== $existing['starts_at'] || $venue !== $existing['venue']
                 || $pic !== (int) $existing['pic_user_id'] || $data['instructions'] !== $existing['instructions']);
             $participantTimes = [];
@@ -175,7 +174,6 @@ class RecruitmentSessionService
                 $participantTimes[$member['id']] = date('Y-m-d H:i:s', strtotime($start) + $offset);
                 $this->requireParticipantTimeInSession($participantTimes[$member['id']], $data);
                 if ($scheduleChanged) {
-                    $this->checkPicConflict(array_replace($data, ['starts_at' => $participantTimes[$member['id']], 'ends_at' => null]), $id);
                     $this->checkApplicantConflict((int) $member['application_id'], $participantTimes[$member['id']], $id);
                 }
             }
@@ -269,7 +267,6 @@ class RecruitmentSessionService
                 }
                 $this->db->table('recruitment_schedules')->where('id', $row['id'])->update(['session_id' => $id]);
             }
-            $this->checkPicConflict($session, $id, array_column($existing, 'id'));
             foreach ($eligible as $application) {
                 $this->checkApplicantConflict((int) $application['id'], $session['starts_at'], $id, $session['ends_at']);
                 $data = ['session_id' => $id, 'scheduled_at' => $session['starts_at'], 'venue' => $session['venue'],
@@ -352,7 +349,6 @@ class RecruitmentSessionService
             $deadline = trim((string) ($input['confirmation_deadline_at'] ?? ''));
             $deadline = $this->deadline($deadline === '' ? $row['confirmation_deadline_at'] : $deadline, $time, 'jadwal peserta');
             $this->lock('users', (int) $session['pic_user_id']);
-            $this->checkPicConflict(array_replace($session, ['starts_at' => $time, 'ends_at' => null]), $sessionId);
             $this->checkApplicantConflict((int) $row['application_id'], $time, $sessionId);
             $this->schedules->update($scheduleId, ['scheduled_at' => $time, 'confirmation_deadline_at' => $deadline], $userId);
             $this->db->table('recruitment_schedule_histories')->insert([
@@ -411,40 +407,6 @@ class RecruitmentSessionService
         }
 
         return $value;
-    }
-
-    private function checkPicConflict(array $session, ?int $id, array $ignoreSchedules = [], bool $checkIndividualSchedules = true): void
-    {
-        if ($session['status'] !== 'scheduled') {
-            return;
-        }
-        $start = $session['starts_at'];
-        $end = $session['ends_at'] ?? $start;
-        $query = $this->db->table('recruitment_sessions')->where('pic_user_id', $session['pic_user_id'])->where('status', 'scheduled')
-            ->where($end === $start ? 'starts_at <=' : 'starts_at <', $end)->groupStart()->where('ends_at >', $start)
-            ->orGroupStart()->where('ends_at', null)->where('starts_at >=', $start)->groupEnd()->groupEnd();
-        if ($id !== null) {
-            $query->where('id !=', $id);
-        }
-        if ($query->countAllResults() > 0) {
-            throw new InvalidArgumentException('PIC memiliki agenda lain yang bertabrakan dengan waktu ini.');
-        }
-        // Empty sessions may group existing individual schedules at the same time.
-        // Participant attachment validates those schedules before moving them.
-        if (! $checkIndividualSchedules) {
-            return;
-        }
-        $query = $this->db->table('recruitment_schedules')->where('pic_user_id', $session['pic_user_id'])
-            ->whereIn('status', RecruitmentScheduleService::ACTIVE_STATUSES)->where('scheduled_at >=', $start)->where($end === $start ? 'scheduled_at <=' : 'scheduled_at <', $end);
-        if ($id !== null) {
-            $query->groupStart()->where('session_id', null)->orWhere('session_id !=', $id)->groupEnd();
-        }
-        if ($ignoreSchedules !== []) {
-            $query->whereNotIn('id', $ignoreSchedules);
-        }
-        if ($query->countAllResults() > 0) {
-            throw new InvalidArgumentException('PIC memiliki jadwal peserta lain pada waktu agenda ini.');
-        }
     }
 
     private function checkApplicantConflict(int $applicationId, string $start, int $sessionId, ?string $end = null): void

@@ -34,33 +34,6 @@ class RecruitmentScheduleService
         if ($picUserId < 1 || $this->database->table('users')->where('id', $picUserId)->where('is_active', 1)->countAllResults() === 0) {
             throw new InvalidArgumentException('PIC/interviewer tidak valid atau sudah tidak aktif.');
         }
-        $conflict = $this->database->table('recruitment_schedules')
-            ->where('pic_user_id', $picUserId)
-            ->where('scheduled_at', $scheduledAt->format('Y-m-d H:i:s'))
-            ->whereIn('status', self::ACTIVE_STATUSES);
-        if ($ignoreScheduleId !== null) {
-            $conflict->where('id !=', $ignoreScheduleId);
-        }
-        if ($joiningSessionId !== null) {
-            $conflict->groupStart()->where('session_id', null)->orWhere('session_id !=', $joiningSessionId)->groupEnd();
-        }
-        if ($conflict->countAllResults() > 0) {
-            throw new InvalidArgumentException('PIC sudah memiliki jadwal lain pada tanggal dan jam yang sama.');
-        }
-        $sessionConflict = $this->database->table('recruitment_sessions')
-            ->where('pic_user_id', $picUserId)->where('status', 'scheduled')
-            ->where('starts_at <=', $scheduledAt->format('Y-m-d H:i:s'))
-            ->groupStart()->where('ends_at >', $scheduledAt->format('Y-m-d H:i:s'))
-                ->orGroupStart()->where('ends_at', null)->where('starts_at', $scheduledAt->format('Y-m-d H:i:s'))->groupEnd()
-            ->groupEnd();
-        if ($joiningSessionId !== null) {
-            $sessionConflict->where('id !=', $joiningSessionId);
-        }
-        $sessionConflict = $sessionConflict->countAllResults();
-        if ($sessionConflict > 0) {
-            throw new InvalidArgumentException('PIC memiliki agenda seleksi pada waktu tersebut. Tambahkan peserta melalui menu Agenda Seleksi atau pilih waktu lain.');
-        }
-
         return [
             'scheduled_at' => $scheduledAt->format('Y-m-d H:i:s'),
             'venue' => $venue,
