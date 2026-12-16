@@ -64,6 +64,45 @@ class RecruitmentSessionService
         return $query->orderBy('full_name')->get()->getResultArray();
     }
 
+    public function agendaOptions(int $userId): array
+    {
+        $options = $this->visibleSessions($userId)->select('sessions.*, users.full_name AS pic_name')
+            ->select('(SELECT MIN(rs.confirmation_deadline_at) FROM recruitment_schedules rs WHERE rs.session_id = sessions.id AND rs.status != \'cancelled\') AS confirmation_deadline_at', false)
+            ->join('users', 'users.id = sessions.pic_user_id')
+            ->where('sessions.status', 'scheduled')->where('sessions.starts_at >', date('Y-m-d H:i:s'))
+            ->orderBy('sessions.starts_at')->get()->getResultArray();
+        foreach ($options as &$option) {
+            $option['confirmation_deadline_at'] ??= date('Y-m-d H:i:s', strtotime($option['starts_at']) - 60);
+        }
+        unset($option);
+        return $options;
+    }
+
+    public function joinFromScheduleForm(int $sessionId, int $applicationId, int $stageId, int $userId, ?int $sourceId = null, string $reason = ''): void
+    {
+        $this->transaction(function () use ($sessionId, $applicationId, $stageId, $userId, $sourceId, $reason): void {
+            $this->lock('recruitment_sessions', $sessionId);
+            $session = $this->find($sessionId, $userId);
+            if ((int) $session['stage_id'] !== $stageId || $session['status'] !== 'scheduled' || $session['starts_at'] <= date('Y-m-d H:i:s')) {
+                throw new InvalidArgumentException('Pilih agenda mendatang yang sesuai dengan tahap lamaran.');
+            }
+            $deadline = date('Y-m-d H:i:s', strtotime($session['starts_at']) - 60);
+            $existingDeadline = $this->db->table('recruitment_schedules')->selectMin('confirmation_deadline_at', 'deadline')->where('session_id', $sessionId)->where('status !=', 'cancelled')->get()->getRowArray();
+            $deadline = $existingDeadline['deadline'] ?? $deadline;
+            if ($sourceId !== null) {
+                $source = $this->schedules->find($sourceId);
+                if ($source === null || (int) $source['application_id'] !== $applicationId || (int) $source['stage_id'] !== $stageId) {
+                    throw new InvalidArgumentException('Jadwal asal tidak sesuai dengan lamaran.');
+                }
+                $this->schedules->rescheduleAfterAbsence($sourceId, [
+                    'scheduled_at' => $session['starts_at'], 'venue' => $session['venue'],
+                    'pic_user_id' => $session['pic_user_id'], 'instructions' => $session['instructions'],
+                    'confirmation_deadline_at' => $deadline,
+                ], $userId, $reason);
+            }
+            $this->addParticipants($sessionId, [$applicationId], $deadline, $userId);
+        });
+    }
     public function eligible(array $session, int $userId): BaseBuilder
     {
         $now = $this->db->escape(date('Y-m-d H:i:s'));

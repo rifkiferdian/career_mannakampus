@@ -72,6 +72,15 @@ class ScheduleController extends BaseController
         }
 
         try {
+            $agendaId = (int) $this->request->getPost('agenda_id');
+            if ($agendaId > 0) {
+                (new \App\Modules\Recruitment\Services\RecruitmentSessionService(db_connect()))->joinFromScheduleForm(
+                    $agendaId, (int) $schedule['application_id'], (int) $schedule['stage_id'], $this->userId(),
+                    $scheduleId, (string) $this->request->getPost('reason')
+                );
+                return $this->success('Jadwal ulang berhasil disimpan dan pelamar langsung terdaftar di agenda.');
+            }
+
             $data = Services::recruitmentSchedule()->validateInput([
                 'scheduled_at' => $this->request->getPost('scheduled_at'),
                 'venue' => $this->request->getPost('venue'),

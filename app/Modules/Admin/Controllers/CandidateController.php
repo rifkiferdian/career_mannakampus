@@ -180,6 +180,7 @@ class CandidateController extends BaseController
         return view('admin/candidates', [
             'auth' => $auth,
             'applications' => $applications,
+            'agendaOptions' => (new \App\Modules\Recruitment\Services\RecruitmentSessionService($database))->agendaOptions($userId),
             'pagination' => ['page' => $page, 'per_page' => self::PER_PAGE, 'total' => $summary['total'], 'total_pages' => $totalPages, 'offset' => $offset],
             'stages' => $stages,
             'statusOptions' => $statusOptions,
@@ -549,6 +550,13 @@ class CandidateController extends BaseController
         }
 
         $requiresSchedule = (int) ($stage['is_schedulable'] ?? 0) === 1;
+        $selectedAgenda = (int) ($input !== null ? ($input['agenda_id'] ?? 0) : $this->request->getPost('agenda_id'));
+        if ($requiresSchedule && $selectedAgenda > 0) {
+            (new \App\Modules\Recruitment\Services\RecruitmentSessionService($database))->joinFromScheduleForm(
+                $selectedAgenda, $applicationId, (int) $stage['id'], $userId
+            );
+            return (string) $stage['name'];
+        }
         if ($requiresSchedule && $scheduleData === null) {
             if (! Services::authorization()->can($userId, 'schedules.manage')) {
                 throw new \InvalidArgumentException('Anda tidak memiliki akses untuk membuat jadwal seleksi.');

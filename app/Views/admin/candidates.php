@@ -190,7 +190,7 @@ $paginationQuery = array_filter(['team_id' => $selectedTeamId] + $filters, stati
                         <div class="candidate-current-stage"><span><?= esc($stageApplicationForm['vacancy_title']) ?> · <?= esc($stageApplicationForm['application_number']) ?></span><strong><?= esc($stageApplicationForm['status_label']) ?></strong></div>
                         <p>Tidak ada perubahan tahap yang tersedia untuk lamaran ini.</p>
                     <?php else: ?>
-                        <?= view('admin/partials/candidate_stage_form', ['application' => $stageApplicationForm, 'selectedTeamId' => $selectedTeamId, 'progressLabels' => $progressLabels, 'picUsers' => $picUsers, 'auth' => $auth, 'rejectionTemplates' => $rejectionTemplates]) ?>
+                        <?= view('admin/partials/candidate_stage_form', ['application' => $stageApplicationForm, 'agendaOptions' => $agendaOptions, 'selectedTeamId' => $selectedTeamId, 'progressLabels' => $progressLabels, 'picUsers' => $picUsers, 'auth' => $auth, 'rejectionTemplates' => $rejectionTemplates]) ?>
                     <?php endif ?>
                     </div>
                 <?php endforeach ?>                    <div class="candidate-process-buttons candidate-batch-save"><button class="candidate-modal-cancel" type="button" data-admin-modal-close>Batal</button><button type="submit" data-confirm="Simpan perubahan semua lamaran ini?">Simpan semua perubahan</button></div>
@@ -252,6 +252,7 @@ $paginationQuery = array_filter(['team_id' => $selectedTeamId] + $filters, stati
         <div class="schedule-status-summary schedule-reschedule-summary"><span class="schedule-status schedule-status-absent">Tidak hadir</span><strong>Jadwal sebelumnya: <?= esc(date('d M Y, H:i', strtotime($sourceSchedule['scheduled_at']))) ?> WIB</strong><small><?= esc($sourceSchedule['venue']) ?> · PIC <?= esc($sourceSchedule['pic_name']) ?></small><p>Jadwal lama tetap tersimpan sebagai riwayat. Form berikut akan membuat jadwal baru pada tahap yang sama.</p></div>
         <form class="candidate-process-form candidate-modal-form schedule-edit-form schedule-reschedule-form" action="<?= site_url('adminhrdmannakampus/jadwal/' . $sourceSchedule['id'] . '/jadwal-ulang') ?>" method="post">
             <?= csrf_field() ?><input type="hidden" name="team_id" value="<?= $selectedTeamId ?>">
+            <?= view('admin/partials/agenda_schedule_picker', ['agendaOptions' => $agendaOptions, 'agendaFieldName' => 'agenda_id', 'agendaStageId' => $sourceSchedule['stage_id']], ['saveData' => false]) ?>
             <label>Tanggal dan jam baru<input type="datetime-local" name="scheduled_at" required></label>
             <label>Batas konfirmasi baru<input type="datetime-local" name="confirmation_deadline_at" required></label>
             <label>PIC / interviewer<select name="pic_user_id" required><option value="">Pilih PIC</option><?php foreach ($picUsers as $pic): ?><option value="<?= (int) $pic['id'] ?>" <?= (int) $sourceSchedule['pic_user_id'] === (int) $pic['id'] ? 'selected' : '' ?>><?= esc($pic['full_name']) ?></option><?php endforeach ?></select></label>

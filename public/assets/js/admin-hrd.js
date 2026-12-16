@@ -247,6 +247,42 @@
         update();
     });
 
+    document.querySelectorAll('[data-schedule-agenda]').forEach((picker) => {
+        const scope = picker.closest('[data-stage-fields]') || picker.closest('form');
+        const stage = scope.querySelector('[data-candidate-stage-select]');
+        const fields = ['scheduled_at', 'confirmation_deadline_at', 'pic_user_id', 'venue', 'instructions']
+            .map(name => scope.querySelector(`[name="${name}"], [name$="[${name}]"]`)).filter(Boolean);
+        const manual = new Map(fields.map(field => [field, field.value]));
+        const apply = () => {
+            const option = picker.selectedOptions[0];
+            const agenda = option?.dataset.agenda ? JSON.parse(option.dataset.agenda) : null;
+            fields.forEach(field => {
+                if (agenda) {
+                    if (!field.disabled) manual.set(field, field.value);
+                    const name = field.name.match(/\[([^\]]+)\]$/)?.[1] || field.name;
+                    const values = { scheduled_at: agenda.starts_at.replace(' ', 'T').slice(0, 16), venue: agenda.venue, pic_user_id: agenda.pic_user_id, instructions: agenda.instructions || '', confirmation_deadline_at: agenda.confirmation_deadline_at.replace(' ', 'T').slice(0, 16) };
+                    field.value = values[name] ?? '';
+                } else if (field.disabled) field.value = manual.get(field) || '';
+                field.disabled = !!agenda;
+            });
+            scope.querySelector('[data-agenda-hint]').textContent = agenda
+                ? 'Lamaran langsung terdaftar sebagai peserta. Detail dan batas konfirmasi mengikuti agenda saat disimpan.'
+                : 'Pilih agenda mendatang atau isi jadwal sendiri.';
+        };
+        const filter = () => {
+            const stageId = stage?.selectedOptions[0]?.dataset.stageId || picker.dataset.fixedStage;
+            [...picker.options].forEach(option => {
+                if (!option.value) return;
+                option.hidden = option.dataset.stageId !== stageId;
+                option.disabled = option.hidden;
+            });
+            if (picker.selectedOptions[0]?.disabled) picker.value = '';
+            apply();
+        };
+        picker.addEventListener('change', apply);
+        stage?.addEventListener('change', filter);
+        filter();
+    });
     const stagePreviews = new Map();
     document.querySelectorAll('.candidate-stage-modal').forEach((modal) => {
         stagePreviews.set(modal.id, ['.candidate-current-stage', '.candidate-process-progress']
